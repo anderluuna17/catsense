@@ -1,50 +1,88 @@
-# [PROJECT_NAME] Constitution
-<!-- Example: Spec Constitution, TaskFlow Constitution, etc. -->
+<!--
+Sync Impact Report
+Version change: unversioned template -> 1.0.0
+Modified principles: placeholders replaced with Contract-First REST; Sequelize-Managed
+Persistence; MQTT Boundary Isolation; Testable Service Layers; Security,
+Observability, and Versioned Change Control
+Added sections: Architecture & Data Constraints; Delivery Workflow & Quality Gates
+Removed sections: none
+Templates reviewed: plan-template.md ✅ reviewed; spec-template.md ✅ reviewed;
+tasks-template.md ✅ reviewed; command templates ⚠ none present in this repo
+Deferred items: none
+-->
+
+# MONART Constitution
 
 ## Core Principles
 
-### [PRINCIPLE_1_NAME]
-<!-- Example: I. Library-First -->
-[PRINCIPLE_1_DESCRIPTION]
-<!-- Example: Every feature starts as a standalone library; Libraries must be self-contained, independently testable, documented; Clear purpose required - no organizational-only libraries -->
+### I. Contract-First REST
+The API MUST define every business capability through explicit REST endpoints
+with stable request and response schemas. Controllers MUST stay thin, translate
+HTTP semantics only, and never contain domain rules. Every route MUST return
+predictable status codes and machine-readable error bodies so EMQX webhooks and
+client integrations can rely on the contract.
 
-### [PRINCIPLE_2_NAME]
-<!-- Example: II. CLI Interface -->
-[PRINCIPLE_2_DESCRIPTION]
-<!-- Example: Every library exposes functionality via CLI; Text in/out protocol: stdin/args → stdout, errors → stderr; Support JSON + human-readable formats -->
+### II. Sequelize-Managed Persistence
+PostgreSQL is the system of record. All schema changes MUST be expressed through
+Sequelize models and migrations, and domain data MUST be validated before it
+reaches persistence. Direct ad hoc database changes are forbidden outside the
+migration path, because the schema is part of the API contract and needs
+repeatable evolution.
 
-### [PRINCIPLE_3_NAME]
-<!-- Example: III. Test-First (NON-NEGOTIABLE) -->
-[PRINCIPLE_3_DESCRIPTION]
-<!-- Example: TDD mandatory: Tests written → User approved → Tests fail → Then implement; Red-Green-Refactor cycle strictly enforced -->
+### III. MQTT Boundary Isolation
+EMQX is the only MQTT bridge for device traffic. The API MUST receive sensor
+and actuator notifications through HTTP webhooks from EMQX and MUST publish
+outbound commands through a dedicated service boundary. MQTT-specific details
+MUST stay out of controllers, and publishes or webhook handlers MUST be
+idempotent or traceable so repeated deliveries do not corrupt state.
 
-### [PRINCIPLE_4_NAME]
-<!-- Example: IV. Integration Testing -->
-[PRINCIPLE_4_DESCRIPTION]
-<!-- Example: Focus areas requiring integration tests: New library contract tests, Contract changes, Inter-service communication, Shared schemas -->
+### IV. Testable Service Layers
+Business rules MUST live in services and pure domain helpers, not in routes or
+database glue. Each feature MUST have tests at the lowest useful layer, with
+integration tests covering the webhook ingestion path and the outbound command
+path whenever the change crosses process boundaries. A change is not complete
+until the behavior can be exercised independently.
 
-### [PRINCIPLE_5_NAME]
-<!-- Example: V. Observability, VI. Versioning & Breaking Changes, VII. Simplicity -->
-[PRINCIPLE_5_DESCRIPTION]
-<!-- Example: Text I/O ensures debuggability; Structured logging required; Or: MAJOR.MINOR.BUILD format; Or: Start simple, YAGNI principles -->
+### V. Security, Observability, and Versioned Change Control
+Secrets and environment-specific settings MUST come from environment variables
+or secret storage, never from committed code. Authentication, authorization,
+and input validation MUST guard every public surface. The API MUST emit
+structured logs with enough context to trace sensor readings and actuator
+commands, and any breaking change MUST be versioned, documented, and
+accompanied by a migration plan.
 
-## [SECTION_2_NAME]
-<!-- Example: Additional Constraints, Security Requirements, Performance Standards, etc. -->
+## Architecture & Data Constraints
 
-[SECTION_2_CONTENT]
-<!-- Example: Technology stack requirements, compliance standards, deployment policies, etc. -->
+- The runtime stack for MONART is Node.js, Express, PostgreSQL, Sequelize, and
+	EMQX-backed MQTT integration.
+- The domain vocabulary MUST remain explicit and finite: sensors are limited to
+	temperature, humidity, light, and UV; actuators are limited to minisplit,
+	dehumidifier, humidifier, blind, and dimmer.
+- Sensor readings and actuator state changes MUST be timestamped, attributable,
+	and persisted with enough metadata to audit the path from EMQX to the API and
+	back.
+- API routes for telemetry ingestion and actuation MUST be separated from
+	admin/auth concerns so each concern can evolve without coupling.
 
-## [SECTION_3_NAME]
-<!-- Example: Development Workflow, Review Process, Quality Gates, etc. -->
+## Delivery Workflow & Quality Gates
 
-[SECTION_3_CONTENT]
-<!-- Example: Code review requirements, testing gates, deployment approval process, etc. -->
+- New work MUST start from a clear REST contract, model change, or webhook
+	behavior change before implementation begins.
+- Database changes MUST include migrations, model updates, and rollback
+	considerations in the same change set.
+- Inbound webhook handling MUST be validated with representative payloads before
+	release.
+- Outbound actuator commands MUST be verified against the publish contract and
+	their persistence side effects.
+- Reviewers MUST reject changes that bypass the service layer, bypass
+	migrations, or introduce undocumented MQTT semantics.
 
 ## Governance
-<!-- Example: Constitution supersedes all other practices; Amendments require documentation, approval, migration plan -->
 
-[GOVERNANCE_RULES]
-<!-- Example: All PRs/reviews must verify compliance; Complexity must be justified; Use [GUIDANCE_FILE] for runtime development guidance -->
+This constitution supersedes any conflicting project habit, prompt, or informal
+practice. Amendments require a documented rationale, a semantic version bump,
+and an explicit migration note when the change affects contracts, persistence,
+or MQTT behavior. Reviews MUST verify that new work complies with the current
+version of this constitution before merge.
 
-**Version**: [CONSTITUTION_VERSION] | **Ratified**: [RATIFICATION_DATE] | **Last Amended**: [LAST_AMENDED_DATE]
-<!-- Example: Version: 2.1.1 | Ratified: 2025-06-13 | Last Amended: 2025-07-16 -->
+**Version**: 1.0.0 | **Ratified**: 2026-05-17 | **Last Amended**: 2026-05-17
