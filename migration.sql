@@ -86,6 +86,7 @@ CREATE TABLE IF NOT EXISTS lecturas (
 CREATE TABLE IF NOT EXISTS lecturas_sensores (
     id         SERIAL PRIMARY KEY,
     sensor_id  VARCHAR(50) NOT NULL,
+    sala       VARCHAR(50),
     tipo       VARCHAR(30) NOT NULL,
     valor      NUMERIC NOT NULL,
     topic      VARCHAR(150) NOT NULL,
@@ -95,6 +96,8 @@ CREATE TABLE IF NOT EXISTS lecturas_sensores (
 
 CREATE TABLE IF NOT EXISTS estado_actuadores (
     id                          SERIAL PRIMARY KEY,
+    sala                        VARCHAR(50),
+    topic                       VARCHAR(150),
     minisplit_encendido         BOOLEAN NOT NULL DEFAULT false,
     deshumidificador_encendido  BOOLEAN NOT NULL DEFAULT false,
     humidificador_encendido     BOOLEAN NOT NULL DEFAULT false,
@@ -106,6 +109,7 @@ CREATE TABLE IF NOT EXISTS estado_actuadores (
 
 CREATE TABLE IF NOT EXISTS comandos (
     id          SERIAL PRIMARY KEY,
+    sala        VARCHAR(50),
     dispositivo VARCHAR(50) NOT NULL,
     accion      VARCHAR(50) NOT NULL,
     payload     JSONB NOT NULL,
@@ -115,6 +119,7 @@ CREATE TABLE IF NOT EXISTS comandos (
 
 CREATE TABLE IF NOT EXISTS notificaciones (
     id        SERIAL PRIMARY KEY,
+    sala      VARCHAR(50),
     tipo      VARCHAR(30) NOT NULL,
     origen    VARCHAR(50) NOT NULL,
     evento    VARCHAR(20) NOT NULL,
@@ -144,9 +149,13 @@ CREATE INDEX IF NOT EXISTS idx_sensores_sala_id        ON sensores(sala_id);
 CREATE INDEX IF NOT EXISTS idx_actuadores_sala_id      ON actuadores(sala_id);
 CREATE INDEX IF NOT EXISTS idx_lecturas_sensores_ts    ON lecturas_sensores(timestamp DESC);
 CREATE INDEX IF NOT EXISTS idx_lecturas_sensores_id    ON lecturas_sensores(sensor_id);
+CREATE INDEX IF NOT EXISTS idx_lecturas_sensores_sala  ON lecturas_sensores(sala);
 CREATE INDEX IF NOT EXISTS idx_estado_actuadores_ts    ON estado_actuadores(creado_en DESC);
+CREATE INDEX IF NOT EXISTS idx_estado_actuadores_sala  ON estado_actuadores(sala);
 CREATE INDEX IF NOT EXISTS idx_comandos_ts             ON comandos(creado_en DESC);
+CREATE INDEX IF NOT EXISTS idx_comandos_sala           ON comandos(sala);
 CREATE INDEX IF NOT EXISTS idx_notificaciones_ts       ON notificaciones(timestamp DESC);
+CREATE INDEX IF NOT EXISTS idx_notificaciones_sala     ON notificaciones(sala);
 
 -- ============================================================
 -- Datos semilla (seed) - tipos de actuador base

@@ -16,6 +16,7 @@ Implementación: la API espera que el JWT incluya la propiedad `role` con valore
 Estado actual
 - Las lecturas de sensores se persisten en la tabla `lecturas` mediante el modelo Sequelize `Lectura`.
 - La API no mantiene una suscripción MQTT directa; EMQX entrega los datos por HTTP a los endpoints de webhook.
+- El historial para el front se consulta directamente desde PostgreSQL, así que cada evento importante debe quedar persistido en la base de datos.
 
 Flujo de desarrollo con URL ficticia
 - Mientras no exista la URL real de EMQX, usa un webhook ficticio local como `http://localhost:3000/api/webhooks/emqx/monart/SALA-1/oleo/sensores/temperatura`.
@@ -30,6 +31,7 @@ Endpoints de consulta
 - `GET /api/sensores` — última lectura de cada sensor.
 - `GET /api/sensores/:tipo/ultima` — última lectura de un tipo específico.
 - `GET /api/sensores/:tipo/historial?limite=20` — historial reciente de lecturas por tipo.
+- `GET /api/mqtt/historial?sala=SALA-1&limite=20` — timeline unificado de eventos MQTT guardados en BD por sala.
 
 Endpoints de autenticación
 - `POST /api/auth/register` — crea usuario `supervisor` con `nombre` (nombre(s) y apellidos), `email`, `username` y `password`.
