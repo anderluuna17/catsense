@@ -65,6 +65,7 @@ const Lectura = sequelize.define('Lectura', {
 const LecturaSensor = sequelize.define('LecturaSensor', {
     id:         { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
     sensor_id:  { type: DataTypes.STRING(50), allowNull: false },
+    sala:       { type: DataTypes.STRING(50), allowNull: true },
     tipo:       { type: DataTypes.STRING(30), allowNull: false },
     valor:      { type: DataTypes.FLOAT, allowNull: false },
     topic:      { type: DataTypes.STRING(150), allowNull: false },
@@ -73,6 +74,8 @@ const LecturaSensor = sequelize.define('LecturaSensor', {
 
 const EstadoActuador = sequelize.define('EstadoActuador', {
     id:                          { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
+    sala:                        { type: DataTypes.STRING(50), allowNull: true },
+    topic:                       { type: DataTypes.STRING(150), allowNull: true },
     minisplit_encendido:         { type: DataTypes.BOOLEAN, defaultValue: false },
     deshumidificador_encendido:  { type: DataTypes.BOOLEAN, defaultValue: false },
     humidificador_encendido:     { type: DataTypes.BOOLEAN, defaultValue: false },
@@ -83,6 +86,7 @@ const EstadoActuador = sequelize.define('EstadoActuador', {
 
 const Comando = sequelize.define('Comando', {
     id:          { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
+    sala:        { type: DataTypes.STRING(50), allowNull: true },
     dispositivo: { type: DataTypes.STRING(50), allowNull: false },
     accion:      { type: DataTypes.STRING(50), allowNull: false },
     payload:     { type: DataTypes.JSONB, allowNull: false },
@@ -91,6 +95,7 @@ const Comando = sequelize.define('Comando', {
 
 const Notificacion = sequelize.define('Notificacion', {
     id:        { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
+    sala:      { type: DataTypes.STRING(50), allowNull: true },
     tipo:      { type: DataTypes.STRING(30), allowNull: false },
     origen:    { type: DataTypes.STRING(50), allowNull: false },
     evento:    { type: DataTypes.STRING(20), allowNull: false },

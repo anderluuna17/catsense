@@ -1,11 +1,11 @@
 const { Router } = require('express');
+const auth = require('../middlewares/auth');
 const emqxWebhookAuth = require('../middlewares/emqxWebhookAuth');
-const { recibirMensajeMqtt } = require('../controllers/mqttController');
+const { recibirMensajeMqtt, getHistorialMqtt } = require('../controllers/mqttController');
 
 const router = Router();
 
-router.use(emqxWebhookAuth);
-
-router.post('/mensaje', recibirMensajeMqtt);
+router.post('/mensaje', emqxWebhookAuth, recibirMensajeMqtt);
+router.get('/historial', auth, getHistorialMqtt);
 
 module.exports = router;

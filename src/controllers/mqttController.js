@@ -1,4 +1,5 @@
 const {
+  sequelize,
   LecturaSensor,
   EstadoActuador,
   Comando,
@@ -23,6 +24,86 @@ function parsearPayload(payload) {
   } catch {
     return { valor: Number.parseFloat(payload) };
   }
+}
+
+function parsearLimite(query, defecto = 20, maximo = 100) {
+  const valor = Number.parseInt(query?.limite, 10);
+  if (!Number.isFinite(valor) || valor < 1) return defecto;
+  return Math.min(valor, maximo);
+}
+
+function extraerContextoTopic(topic) {
+  const texto = normalizarTexto(topic);
+
+  let match = /^monart\/([^/]+)\/([^/]+)\/sensores\/([^/]+)$/i.exec(texto);
+  if (match) {
+    return {
+      tipo: 'sensor',
+      sala: match[1],
+      obra: match[2],
+      recurso: match[3],
+    };
+  }
+
+  match = /^monart\/([^/]+)\/actuadores\/estado$/i.exec(texto);
+  if (match) {
+    return {
+      tipo: 'estado-actuador',
+      sala: match[1],
+    };
+  }
+
+  match = /^monart\/([^/]+)\/([^/]+)\/actuadores\/([^/]+)$/i.exec(texto);
+  if (match) {
+    return {
+      tipo: 'comando',
+      sala: match[1],
+      obra: match[2],
+      recurso: match[3],
+    };
+  }
+
+  match = /^monart\/([^/]+)\/sistema\/notificaciones$/i.exec(texto);
+  if (match) {
+    return {
+      tipo: 'notificacion',
+      sala: match[1],
+    };
+  }
+
+  return null;
+}
+
+function normalizarFecha(valor) {
+  if (!valor) return null;
+
+  const fecha = new Date(valor);
+  return Number.isNaN(fecha.getTime()) ? null : fecha.toISOString();
+}
+
+function normalizarEventoHistorial(categoria, registro) {
+  const data = typeof registro.toJSON === 'function' ? registro.toJSON() : { ...registro };
+  const contexto = data.topic ? extraerContextoTopic(data.topic) : null;
+
+  return {
+    categoria,
+    sala: data.sala ?? contexto?.sala ?? null,
+    obra: data.obra ?? contexto?.obra ?? null,
+    fecha: normalizarFecha(
+      data.timestamp ?? data.creado_en ?? data.createdAt ?? data.fecha_registro
+    ),
+    detalle: data,
+  };
+}
+
+function filtroSalaCaseInsensitive(valor) {
+  const sala = normalizarTexto(valor);
+  if (!sala) return null;
+
+  return sequelize.where(
+    sequelize.fn('LOWER', sequelize.col('sala')),
+    sala.toLowerCase()
+  );
 }
 
 function extraerNumero(payload) {
@@ -53,45 +134,7 @@ function extraerTimestamp(payload, timestamp) {
 }
 
 function clasificarTopic(topic) {
-  const texto = normalizarTexto(topic);
-
-  let match = texto.match(/^monart\/([^/]+)\/([^/]+)\/sensores\/([^/]+)$/i);
-  if (match) {
-    return {
-      tipo: 'sensor',
-      sala: match[1],
-      obra: match[2],
-      recurso: match[3],
-    };
-  }
-
-  match = texto.match(/^monart\/([^/]+)\/actuadores\/estado$/i);
-  if (match) {
-    return {
-      tipo: 'estado-actuador',
-      sala: match[1],
-    };
-  }
-
-  match = texto.match(/^monart\/([^/]+)\/([^/]+)\/actuadores\/([^/]+)$/i);
-  if (match) {
-    return {
-      tipo: 'comando',
-      sala: match[1],
-      obra: match[2],
-      recurso: match[3],
-    };
-  }
-
-  match = texto.match(/^monart\/([^/]+)\/sistema\/notificaciones$/i);
-  if (match) {
-    return {
-      tipo: 'notificacion',
-      sala: match[1],
-    };
-  }
-
-  return null;
+  return extraerContextoTopic(topic);
 }
 
 async function recibirMensajeMqtt(req, res, next) {
@@ -123,6 +166,7 @@ async function recibirMensajeMqtt(req, res, next) {
 
       const lectura = await LecturaSensor.create({
         sensor_id: normalizarTexto(datos.id_sensor),
+        sala: contexto.sala,
         tipo: normalizarTexto(datos.tipo || contexto.recurso),
         valor,
         topic: normalizarTexto(topic),
@@ -136,6 +180,8 @@ async function recibirMensajeMqtt(req, res, next) {
 
     if (contexto.tipo === 'estado-actuador') {
       const estadoActuador = await EstadoActuador.create({
+        sala: contexto.sala,
+        topic: normalizarTexto(topic),
         minisplit_encendido: Boolean(datos.minisplitEncendido),
         deshumidificador_encendido: Boolean(datos.deshumidificadorEncendido),
         humidificador_encendido: Boolean(datos.humidificadorEncendido),
@@ -151,6 +197,7 @@ async function recibirMensajeMqtt(req, res, next) {
 
     if (contexto.tipo === 'comando') {
       const comando = await Comando.create({
+        sala: contexto.sala,
         dispositivo: normalizarTexto(contexto.recurso),
         accion: normalizarTexto(datos.accion),
         payload: datos,
@@ -164,6 +211,7 @@ async function recibirMensajeMqtt(req, res, next) {
 
     if (contexto.tipo === 'notificacion') {
       const notificacion = await Notificacion.create({
+        sala: contexto.sala,
         tipo: normalizarTexto(datos.tipo),
         origen: normalizarTexto(datos.origen),
         evento: normalizarTexto(datos.evento),
@@ -182,6 +230,48 @@ async function recibirMensajeMqtt(req, res, next) {
   }
 }
 
+async function getHistorialMqtt(req, res, next) {
+  try {
+    const limite = parsearLimite(req.query, 20, 100);
+    const whereSala = filtroSalaCaseInsensitive(req.query?.sala);
+
+    const queryOptions = whereSala ? { where: whereSala } : {};
+
+    const [lecturas, estados, comandos, notificaciones] = await Promise.all([
+      LecturaSensor.findAll({ ...queryOptions, order: [['timestamp', 'DESC']], limit: limite }),
+      EstadoActuador.findAll({ ...queryOptions, order: [['creado_en', 'DESC']], limit: limite }),
+      Comando.findAll({ ...queryOptions, order: [['creado_en', 'DESC']], limit: limite }),
+      Notificacion.findAll({ ...queryOptions, order: [['timestamp', 'DESC']], limit: limite }),
+    ]);
+
+    const historial = [
+      ...lecturas.map((registro) => normalizarEventoHistorial('sensor', registro)),
+      ...estados.map((registro) => normalizarEventoHistorial('estado-actuador', registro)),
+      ...comandos.map((registro) => normalizarEventoHistorial('comando', registro)),
+      ...notificaciones.map((registro) => normalizarEventoHistorial('notificacion', registro)),
+    ]
+      .sort((a, b) => {
+        const fechaA = a.fecha ? new Date(a.fecha).getTime() : 0;
+        const fechaB = b.fecha ? new Date(b.fecha).getTime() : 0;
+        return fechaB - fechaA;
+      })
+      .slice(0, limite);
+
+    return res.json({
+      ok: true,
+      filtros: {
+        sala: req.query?.sala ?? null,
+        limite,
+      },
+      total: historial.length,
+      historial,
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
 module.exports = {
   recibirMensajeMqtt,
+  getHistorialMqtt,
 };
